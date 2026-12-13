@@ -22,9 +22,12 @@ MonoBehaviour:
   m_AdditionalPlatformBuildSettings: []
   m_OverrideGlobalSceneList: 1
   m_Scenes:
-  - m_enabled: 1
+  - m_enabled: 0
     m_path: Assets/Scenes/pertemuan_12.unity
     m_guid: 1d2868d295daaa8429b2e5a0c2e4aa96
+  - m_enabled: 1
+    m_path: Assets/Scenes/UAS_Motherboard.unity
+    m_guid: fd899bfa6fd37d7489e52eb634ed6fb4
   m_HasScriptingDefines: 0
   m_ScriptingDefines: []
   m_PlayerSettingsYaml:

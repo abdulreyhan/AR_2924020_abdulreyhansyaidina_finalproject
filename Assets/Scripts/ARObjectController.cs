@@ -1,98 +1,75 @@
+using System.Collections;
 using UnityEngine;
 
+// Pasang di GameObject scene (mis. "UIManager"). Target di-set otomatis oleh TrackedImageHandler.
 public class ARObjectController : MonoBehaviour
 {
-    [Header("Target AR")]
-    public Transform targetObject;
-    public string targetTag = "ARObject";
+    [Header("Pengaturan")]
+    [SerializeField] private float rotateStep = 15f;
+    [SerializeField] private float scaleStep = 0.1f;   // 10% per klik
+    [SerializeField] private float minScale = 0.3f;
+    [SerializeField] private float maxScale = 3f;
 
-    [Header("Rotation")]
-    public float rotateStep = 15f;
+    [Header("Feedback")]
+    [SerializeField] private AudioSource audioSource;
+    [SerializeField] private AudioClip clickClip;
 
-    [Header("Scale")]
-    public float scaleFactor = 1.15f;
-    public float minScale = 0.2f;
-    public float maxScale = 3.0f;
+    private Transform target;
+    private Vector3 baseScale;
+    private float scaleFactor = 1f;
+    private Coroutine feedbackRoutine;
 
-    [Header("Optional Feedback")]
-    public AudioSource audioSource;
-
-    void Start()
+    public void SetTarget(Transform t)
     {
-        FindTargetIfNeeded();
+        target = t;
+        baseScale = t.localScale;
+        scaleFactor = 1f;
     }
 
-    public void FindTargetIfNeeded()
-    {
-        if (targetObject != null) return;
+    public void RotateLeft()  { Rotate(-rotateStep); }
+    public void RotateRight() { Rotate(rotateStep); }
+    public void ScaleUp()     { ChangeScale(scaleStep); }
+    public void ScaleDown()   { ChangeScale(-scaleStep); }
 
-        GameObject found = GameObject.FindGameObjectWithTag(targetTag);
-        if (found != null)
-        {
-            targetObject = found.transform;
-        }
+    private void Rotate(float angle)
+    {
+        if (!Ready()) return;
+        target.Rotate(0f, angle, 0f, Space.Self);
+        Feedback();
     }
 
-    private bool TargetReady()
+    private void ChangeScale(float delta)
     {
-        if (targetObject == null)
-        {
-            FindTargetIfNeeded();
-        }
+        if (!Ready()) return;
+        scaleFactor = Mathf.Clamp(scaleFactor + delta, minScale, maxScale);
+        target.localScale = baseScale * scaleFactor;
+        Feedback();
+    }
 
-        if (targetObject == null)
+    private bool Ready()
+    {
+        if (target == null || !target.gameObject.activeInHierarchy)
         {
-            Debug.LogWarning(
-                "Target AR belum ditemukan. Scan marker terlebih dahulu."
-            );
+            Debug.LogWarning("[AR] Belum ada objek AR aktif.");
             return false;
         }
-
         return true;
     }
 
-    public void RotateLeft()
+    private void Feedback()
     {
-        if (!TargetReady()) return;
-        targetObject.Rotate(0f, -rotateStep, 0f, Space.Self);
-        PlayFeedback();
+        // Audio
+        if (audioSource != null && clickClip != null) audioSource.PlayOneShot(clickClip);
+        // Visual: efek "pop" singkat
+        if (feedbackRoutine != null) StopCoroutine(feedbackRoutine);
+        feedbackRoutine = StartCoroutine(Pop());
     }
 
-    public void RotateRight()
+    private IEnumerator Pop()
     {
-        if (!TargetReady()) return;
-        targetObject.Rotate(0f, rotateStep, 0f, Space.Self);
-        PlayFeedback();
-    }
-
-    public void ScaleUp()
-    {
-        if (!TargetReady()) return;
-        ApplyScale(scaleFactor);
-        PlayFeedback();
-    }
-
-    public void ScaleDown()
-    {
-        if (!TargetReady()) return;
-        ApplyScale(1f / scaleFactor);
-        PlayFeedback();
-    }
-
-    private void ApplyScale(float factor)
-    {
-        Vector3 current = targetObject.localScale;
-        float currentX = Mathf.Max(current.x, 0.0001f);
-        float desiredX = Mathf.Clamp(currentX * factor, minScale, maxScale);
-        float ratio = desiredX / currentX;
-        targetObject.localScale = current * ratio;
-    }
-
-    private void PlayFeedback()
-    {
-        if (audioSource != null)
-        {
-            audioSource.Play();
-        }
+        Vector3 normal = baseScale * scaleFactor;
+        target.localScale = normal * 1.1f;
+        yield return new WaitForSeconds(0.1f);
+        if (target != null) target.localScale = normal;
     }
 }
